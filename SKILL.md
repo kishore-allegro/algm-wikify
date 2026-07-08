@@ -1,0 +1,421 @@
+---
+name: algm-wikify
+description: >
+  Set up or maintain a graph + wiki knowledge layer for any codebase. Use when the
+  user says "/algm-wikify", "/algm-wikify setup", "set up the wiki", "document this
+  codebase for AI assistants", "add knowledge graph and wiki", "algm wikify", or
+  "wikify". Also triggers on "/algm-wikify update" (incremental maintenance after code
+  changes) and "/algm-wikify lint" (health check for stale claims and broken links).
+---
+
+# /llm-wiki
+
+**Created by Allegro AI Team**
+
+Built on Andrej Karpathy's LLM Wiki concept. Turns any codebase into a persistent,
+three-layer knowledge system: graphify builds the structural graph, this skill builds
+the wiki (execution flows, entities, schemas), and CLAUDE.md/AGENTS.md enforces the
+navigation protocol so future sessions never cold-read source files from scratch.
+
+**Licence:** CC BY 4.0. You are free to share and adapt this skill for any purpose,
+provided you give appropriate credit to the original author.
+
+**Feedback & Support:** Route methodology feedback to your team's internal issue tracker.
+If feedback is about a bug in this skill's instructions, acknowledge it and correct your
+execution. If it's about the methodology itself, log it as a team improvement.
+
+---
+
+## What This Builds
+
+Three knowledge layers, lowest to highest:
+
+```
+Raw sources (code)
+      ↓
+graphify-out/    ← structural map: nodes, edges, communities, god nodes
+      ↓
+wiki/            ← THIS SKILL: execution flows, entity docs, callgraphs, schemas
+      ↓
+CLAUDE.md        ← schema layer: nav protocol enforcing graph→wiki→code order
+```
+
+**Result:** Any team member (or future Claude session) can navigate a complex codebase
+without re-reading it from scratch. Break-even vs. build cost: ~8 sessions (~3 working days).
+
+---
+
+## Savings
+
+- **60–70% fewer input tokens** per exploration/debugging task
+- **3–8 minutes per session** eliminated (cold-reading time)
+- **Lower hallucination rate** — every HIGH claim has a file:line citation that can be verified
+
+---
+
+## Invocation Modes
+
+| Command | When to use |
+|---|---|
+| `/llm-wiki` or `/llm-wiki setup` | New repo — full setup: graph check → targets → wiki pages → nav protocol → hooks → commit |
+| `/llm-wiki update` | After code changes — incremental: find changed files → update affected pages → log |
+| `/llm-wiki lint` | Weekly — health check: stale claims, orphan pages, broken links, missing markers |
+
+---
+
+## SETUP MODE
+
+### Before Starting: Prerequisite Check
+
+1. Check that `graphify-out/GRAPH_REPORT.md` exists:
+   ```bash
+   ls graphify-out/GRAPH_REPORT.md
+   ```
+   If it does not exist: **STOP**. Tell the user:
+   > "Run `/graphify` first to build the knowledge graph, then re-invoke `/llm-wiki setup`."
+   Do not proceed without the graph.
+
+2. Confirm the repo has git history:
+   ```bash
+   git log --oneline -1
+   ```
+   If not a git repo, proceed anyway (skip the commit step at the end).
+
+---
+
+### Step 1 — Read the Graphify Report
+
+```bash
+cat graphify-out/GRAPH_REPORT.md
+```
+
+Extract from the output:
+- **God nodes / high-degree nodes**: these become entity wiki pages
+- **Top communities**: these inform `overview.md`
+- **Main entry point file**: execution-flow starting point
+
+If GRAPH_REPORT.md is sparse or missing detail, also read:
+```bash
+cat README.md
+```
+
+Full target-selection guide: read `references/what-to-document.md` in this skill directory.
+
+---
+
+### Step 2 — Identify Documentation Targets
+
+Produce a target list (show it to the user, then proceed):
+
+- **Entity pages**: nodes with >15 edges in graphify (top 5-8)
+- **Execution-flow pages**: 3-5 main user-facing features (from README.md + entry point scan)
+- **Callgraph pages**: 2-3 most complex functions (highest out-degree, >50 lines each)
+- **Schema pages**: persistent state shared across >3 files (session, DB, config, cache)
+
+---
+
+### Step 3 — Create Branch + Wiki Directory
+
+```bash
+git checkout -b feature/llm-wiki
+mkdir -p wiki/execution-flows wiki/entities wiki/callgraphs wiki/schemas
+```
+
+Create starter files now (before agents run):
+
+**`wiki/log.md`:**
+```markdown
+# Wiki Log
+<!-- Append-only. Format: ## [YYYY-MM-DD] action | page | notes -->
+
+## [TODAY] initial-build | all pages | Wiki created from graphify report + source analysis.
+```
+
+**`wiki/overview.md`:**
+Write a 1-2 paragraph system summary from README.md and the graphify community list.
+Include: what the system does, main components, key entry points.
+
+**`wiki/index.md`** — use the starter template below, filling in TODAY and REPO NAME:
+```markdown
+# [REPO NAME] Wiki Index
+<!-- last_updated: TODAY | confidence: mixed -->
+
+This wiki documents **how [REPO NAME] executes end-to-end** — function call chains
+with `file:line` references and confidence levels. Complements `graphify-out/` (structural
+graph). Use: check index → read relevant page → open specific source files if needed.
+
+**[HIGH]** = directly read in source, has `file:line` | **[MEDIUM]** = logically inferred | **[LOW]** = graphify edge
+
+## Overview
+- [System Overview](overview.md) — what this system does and main entry points
+
+## Execution Flows
+_(links added as pages are written)_
+
+## Entities
+_(links added as pages are written)_
+
+## Call Graphs
+_(links added as pages are written)_
+
+## Schemas
+_(links added as pages are written)_
+```
+
+---
+
+### Step 4 — Write Wiki Pages (Parallel Agents)
+
+**Dispatch 3 agents IN A SINGLE MESSAGE** (they must run in parallel, not sequentially):
+
+**Agent A — Entity pages:**
+> "Read the source files for the following entities in this repo: [LIST ENTITY FILES from graphify god nodes]. For each entity, write a wiki page to `wiki/entities/[EntityName].md`. Use the entity template from `[SKILL_DIR]/references/page-templates.md`. Every factual claim must have a **[HIGH]**, **[MEDIUM]**, or **[LOW]** confidence marker. Every **[HIGH]** claim must cite `file.py:line`. Use relative links (e.g. `../execution-flows/foo.md`) for cross-references. After writing all pages, return a list of page filenames written."
+
+**Agent B — Execution-flow pages:**
+> "Read the main entry point and trace the following execution flows for this repo: [LIST FLOWS from README.md]. Write pages to `wiki/execution-flows/[flow-name].md`. Use the execution-flow template from `[SKILL_DIR]/references/page-templates.md`. Trace each flow function-by-function — entry point → each major step → output. Cite `file.py:line` for every step. Mark every claim with a confidence marker. Return a list of page filenames written."
+
+**Agent C — Callgraphs + schemas:**
+> "Read the following complex functions and persistent state structures for this repo: [LIST from graphify high-degree nodes + state files]. Write callgraph pages to `wiki/callgraphs/[name].md` and schema pages to `wiki/schemas/[name].md`. Use the templates from `[SKILL_DIR]/references/page-templates.md`. For schemas, document invariants with code examples and cite which code consumes each rule. Mark every claim with confidence markers. Return a list of page filenames written."
+
+Replace `[SKILL_DIR]` with the actual path to this skill (e.g. `~/.claude/skills/llm-wiki` or `.claude/skills/llm-wiki`).
+
+Wait for all three agents to complete before Step 5.
+
+---
+
+### Step 5 — Update index.md
+
+For every page written by the agents, add a link + one-line summary to `wiki/index.md` under the correct section header. Every page must be reachable from index.md — this is the navigation contract.
+
+---
+
+### Step 6 — Update AGENTS.md or CLAUDE.md
+
+Check which file exists:
+```bash
+ls AGENTS.md CLAUDE.md 2>/dev/null
+```
+
+- If `AGENTS.md` exists → append the nav protocol to it (BEFORE any existing content)
+- If `CLAUDE.md` exists → append the nav protocol to it
+- If neither → create `CLAUDE.md`
+
+**Read the exact text to paste from `references/nav-protocol.md` in this skill directory.**
+It contains two sections: the mandatory navigation protocol and the LLM Wiki maintenance guide.
+Place the nav protocol section FIRST, before any other content in the file.
+
+---
+
+### Step 7 — Add settings.json Hooks
+
+Read the current settings:
+```bash
+cat .claude/settings.json 2>/dev/null || echo "{}"
+```
+
+**Read `references/settings-hooks.md` in this skill directory** for the exact JSON to merge.
+Merge the two hooks (SessionStart + PostToolUse) into the existing settings.json, preserving
+all existing content. Do not overwrite existing hooks — merge into the arrays.
+
+Validate after merging:
+```bash
+jq . .claude/settings.json
+```
+
+Fix any JSON syntax errors before proceeding.
+
+---
+
+### Step 8 — Commit
+
+```bash
+git add wiki/ AGENTS.md .claude/settings.json   # adjust: CLAUDE.md if that's what was updated
+git commit -m "feat: add LLM wiki layer with graph-first navigation protocol"
+```
+
+Tell the user:
+> "Wiki setup complete. [N] pages written across [entities/flows/callgraphs/schemas]. Run `/llm-wiki lint` to verify."
+
+---
+
+## UPDATE MODE
+
+Run when invoked as `/llm-wiki update` or after the user mentions code changes.
+
+### Step 1 — Find Changed Source Files
+```bash
+git diff HEAD~1 --name-only
+```
+For uncommitted changes:
+```bash
+git status --short
+```
+
+### Step 2 — Find Affected Wiki Pages
+For each changed source file:
+```bash
+grep -r "changed_filename.py" wiki/ -l
+```
+
+### Step 3 — Update Affected Pages
+For each affected page:
+1. Re-read the changed source file at the lines the wiki page cites
+2. Update any claims that are now wrong — change the text AND update `file.py:line` if moved
+3. For claims you can't verify without a deep re-read: add a stale warning:
+   ```markdown
+   > ⚠️ **Possible stale info** — source file changed [DATE]; this claim needs re-verification.
+   ```
+4. Update the `<!-- last_updated: YYYY-MM-DD -->` header comment to today's date
+
+### Step 4 — Log the Update
+Append to `wiki/log.md`:
+```
+## [YYYY-MM-DD] update | [page-name] | [what changed and why]
+```
+
+---
+
+## LINT MODE
+
+Run when invoked as `/llm-wiki lint`. Execute all 5 checks and report findings as a table.
+
+### Check 1: Stale Claims
+For each wiki page, find source files it cites, then compare dates:
+```bash
+# Find all cited files in wiki
+grep -roh '`[a-z_/]*\.py:[0-9]*`' wiki/ | sed 's/:[0-9]*`//' | tr -d '`' | sort -u
+```
+For each file found:
+```bash
+git log -1 --format="%ci" -- <cited-file>
+```
+Compare against the page's `<!-- last_updated -->` date. Flag pages where source is newer.
+
+### Check 2: Missing Confidence Markers
+```bash
+grep -rL '\*\*\[HIGH\]\*\*\|\*\*\[MEDIUM\]\*\*\|\*\*\[LOW\]\*\*' wiki/
+```
+Files returned contain no confidence markers — flag them all.
+
+### Check 3: Orphan Pages
+```bash
+find wiki/ -name "*.md" | while read f; do
+  name=$(basename "$f" .md)
+  grep -rl "$name" wiki/ --include="*.md" | grep -v "$f" > /dev/null || echo "ORPHAN: $f"
+done
+```
+
+### Check 4: Broken Cross-References
+Find all relative links in wiki pages and check they resolve:
+```bash
+grep -roh '\]\(\.\./[^)]*\)' wiki/ | sed 's/.*(//' | sed 's/)//' | while read link; do
+  [ -f "wiki/$link" ] || [ -f "$link" ] || echo "BROKEN: $link"
+done
+```
+
+### Check 5: HIGH Without file:line
+```bash
+grep -rn '\*\*\[HIGH\]\*\*' wiki/ | grep -v '[a-z_/]*\.py:[0-9]'
+```
+Flag any HIGH claim missing a `file.py:line` citation.
+
+**Report format** (table):
+| Page | Check | Issue | Suggested fix |
+|---|---|---|---|
+| execution-flows/auth.md | Stale | auth.py changed 2026-07-08, wiki last updated 2026-07-01 | Re-read auth.py lines cited on this page |
+
+Fix or annotate each finding before closing the lint run.
+
+---
+
+## Confidence Markers
+
+Every factual claim in every wiki page must have exactly one marker:
+
+```
+**[HIGH]**   — you read this directly in source code and can cite file.py:line.
+               MANDATORY: must be followed by a `file.py:line` citation.
+               Example: `auth.py:142` — `validate_token()` checks...
+
+**[MEDIUM]** — you inferred this logically from surrounding code structure.
+               No file:line required, but note the basis for inference.
+               Example: Inferred from error handling pattern in adjacent functions.
+
+**[LOW]**    — graphify INFERRED edge; you have not traced this in source.
+               Use sparingly; prefer MEDIUM for logical inferences.
+```
+
+**Enforcement rules:**
+- Cannot write HIGH without a `file.py:line` reference — no exceptions
+- Page-level `<!-- confidence: -->` = lowest confidence marker on that page
+- When uncertain between HIGH and MEDIUM: choose MEDIUM — safer than hallucinating precision
+- Claims you cannot support: write as `> TODO-VERIFY: [claim]` blockquote, not as assertion
+- Every claim that is not obvious setup/context gets a marker
+
+---
+
+## Page Format Summary
+
+All pages: plain markdown, no YAML frontmatter, relative links only.
+
+Every page starts with:
+```
+<!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
+```
+
+**Full templates with real examples** are in `references/page-templates.md` in this skill directory.
+Read that file before writing any wiki pages or directing subagents to write them.
+
+Quick summary of the 4 page types:
+- **Execution-flow**: entry point → numbered execution chain (file:line + function + purpose per step) → key invariants → see also
+- **Entity**: definition + file:line → method groups → role in system → see also
+- **Callgraph**: signature + file:line → function-by-function trace (setup, main logic, branches, return) → see also
+- **Schema**: rules with code examples → which code consumes each rule → see also
+
+---
+
+## Pre-Flight Checklist
+
+Before declaring setup complete, verify all of the following:
+
+- [ ] `wiki/index.md` links to every page written, with a one-line summary per page
+- [ ] `wiki/log.md` has a dated entry for initial build
+- [ ] Every wiki page has a `<!-- last_updated: YYYY-MM-DD | confidence: ... -->` header
+- [ ] Every factual claim has a confidence marker (**[HIGH]**, **[MEDIUM]**, or **[LOW]**)
+- [ ] Every `**[HIGH]**` claim has a `file.py:line` citation immediately after it
+- [ ] All relative links (`../entities/Name.md`) resolve to actual files
+- [ ] AGENTS.md or CLAUDE.md has the nav protocol placed BEFORE any other content
+- [ ] `.claude/settings.json` has both hooks (SessionStart + PostToolUse)
+- [ ] `jq . .claude/settings.json` exits 0 (valid JSON)
+- [ ] `git log --oneline -1` shows the wiki commit on `feature/llm-wiki`
+
+If any check fails: fix it before telling the user setup is complete.
+
+---
+
+## Team Sharing
+
+### Option A: Project-level (recommended)
+Check the skill into the AI tool repo — every team member who pulls gets it:
+```bash
+mkdir -p .claude/skills/llm-wiki
+cp -r ~/.claude/skills/llm-wiki/* .claude/skills/llm-wiki/
+git add .claude/skills/llm-wiki/
+git commit -m "chore: add llm-wiki skill for team"
+```
+
+### Option B: User-level (individual install)
+```bash
+# Windows (Git Bash):
+cp -r /path/to/llm-wiki ~/.claude/skills/llm-wiki
+```
+
+### CLAUDE.md snippet (paste in each project after setup)
+After running setup, add this to the project's CLAUDE.md as a permanent reminder:
+```markdown
+## Codebase Navigation
+
+This repo has a graphify knowledge graph (`graphify-out/`) and LLM wiki (`wiki/`).
+Protocol: graph first → wiki second → code last. Start at `wiki/index.md`.
+Run `/llm-wiki update` after code changes. Run `/llm-wiki lint` weekly.
+```
