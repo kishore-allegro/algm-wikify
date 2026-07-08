@@ -43,97 +43,109 @@ Or look for nodes explicitly labeled as entry points / main / app / router.
 
 ---
 
-## Entity Page Thresholds
+## Three-Tier Coverage Model
 
-| Signal | Threshold | Create entity page? |
+| Tier | What qualifies | Output |
 |---|---|---|
-| Graphify edge count | >15 edges | Yes |
-| Graphify edge count | 8-15 edges | Maybe (judge by role) |
-| Graphify edge count | <8 edges | No (unless critical path) |
-| God node designation | Any | Yes |
-| Appears in >3 execution flows | Any | Yes |
-| Shared service / singleton | Any | Yes |
-
-**Limit:** 5-8 entity pages for the initial wiki build. You can add more incrementally.
-
-**Common entity types to look for:**
-- Session/context managers
-- Core service classes (XxxService, XxxManager)
-- Domain model classes (called from many places)
-- Routers / dispatchers
-- AI/LLM adapter wrappers
+| **Tier 1 — Hubs** | God nodes from GRAPH_REPORT.md; top user-facing flows | Full entity / execution-flow / callgraph / schema pages |
+| **Tier 2 — Pattern clusters** | 3+ files sharing one repeated architectural shape | One pattern page per cluster |
+| **Tier 3 — Long tail** | Everything else | No pages — use `graphify-out/` for structure |
 
 ---
 
-## Execution-Flow Page Thresholds
+## Tier 1: Hubs (Full Pages)
 
-| Signal | Threshold | Create flow page? |
-|---|---|---|
-| User-facing feature crossing >3 files | Any | Yes |
-| Named in README as a key capability | Any | Yes |
-| Called from main entry point | Any | Yes |
-| Complex conditional routing | Any | Yes |
-| Async / background pipeline | Any | Yes |
+These earn the hand-writing cost because they are structurally central and every future
+session will need to reason about them. Write entity, execution-flow, callgraph, and schema
+pages exactly as the current templates specify.
 
-**How to identify flows:**
-1. Read `README.md` — every bullet in "What it does" is a candidate flow
-2. Read the main entry point file — every major `if`/`elif` branch is often a flow
-3. Ask: "What does a user/caller do to trigger this?" — that's the flow
+### Identifying Tier 1 nodes from GRAPH_REPORT.md
 
-**Examples from real repos:**
-- `user-message-to-ai-response.md` — the main E2E flow
-- `gem-publish-lifecycle.md` — draft → pending → published state transitions
-- `file-upload-flow.md` — POST /files/upload → background task → GCS
+If `graphify-out/GRAPH_REPORT.md` has a "God Nodes" section, every node listed there is Tier 1.
 
-**Limit:** 3-5 flow pages for the initial wiki build. Add more as needed.
+If the section is absent or sparse, compute the cutoff yourself:
+1. Collect all nodes and their edge counts from the graphify JSON output
+2. Sort descending by edge count
+3. Take the top 10-15% — that's your Tier 1 entity list
 
----
+Secondary signals that bump a node into Tier 1 regardless of edge count:
+- Appears in >3 execution flows
+- Shared singleton / core service (XxxService, XxxManager, SessionManager)
+- Router or dispatcher called by most entry points
 
-## Callgraph Page Thresholds
+### Identifying Tier 1 execution flows
 
-| Signal | Threshold | Create callgraph page? |
-|---|---|---|
-| Function >50 lines | Any | Yes |
-| Function with >5 outgoing calls | Any | Yes |
-| Function that is the "heart" of a key flow | Any | Yes |
-| God node's primary method | Any | Yes |
+- Every user-facing feature that crosses >3 files
+- Named in README as a key capability
+- Main entry-point branches (each major `if`/`elif` is often its own flow)
+- Async / background pipelines
 
-**How to identify callgraph candidates:**
-1. Look for god nodes' most-called methods in graphify
-2. Look for functions that appear in multiple execution flows
-3. Ask: "If I had to understand one function to understand this system, which one?"
+### Identifying Tier 1 callgraphs and schemas
 
-**Examples from real repos:**
-- `path_classifier_injector.md` — 150+ lines, 8+ function calls, heart of routing
-- `gems-router.md` — 21 endpoints, all pointing to service methods
-- `retrieval-pipeline.md` — the complex file selection + context assembly chain
+Callgraphs: functions >50 lines, >5 outgoing calls, or the "heart" of a key Tier 1 flow.
 
-**Limit:** 2-3 callgraph pages for the initial wiki build.
+Schemas: state shared across >3 files, paired data structures that must stay in sync,
+storage-path conventions (GCS, Firestore, DB), invariants that cause silent bugs if violated.
+
+### Tier 1 initial page limits
+
+Start with 5-8 entity pages, 3-5 flow pages, 2-3 callgraphs, 2-3 schemas. Add incrementally.
+A wiki with 12 accurate pages is far more useful than 50 pages where 30 are stale.
 
 ---
 
-## Schema Page Thresholds
+## Tier 2: Pattern Clusters (One Pattern Page per Cluster)
 
-| Signal | Threshold | Create schema page? |
-|---|---|---|
-| State shared across >3 files | Any | Yes |
-| Paired data structures (must stay in sync) | Any | Yes |
-| Storage path conventions (GCS, Firestore, DB) | Any | Yes |
-| Data invariants that cause silent bugs if violated | Any | Yes |
-| API request/response models used everywhere | Any | Yes |
+A pattern cluster is a group of ≥3 files that share one repeated architectural shape. The hand-
+writing cost here is low because you write ONE page for the whole cluster, not one per file.
+The value is the narrative "why" that grep cannot produce.
 
-**How to identify schemas:**
-1. Look for shared dictionaries, session state, or context objects
-2. Look for storage path constants (bucket paths, Firestore collection names)
-3. Look for domain models (Pydantic BaseModel, dataclasses) used across many files
-4. Ask: "What invariants are easy to accidentally break?"
+### Detecting clusters (try in order, stop when you find ≥1 cluster)
 
-**Examples from real repos:**
-- `session-state-invariants.md` — paired arrays that must stay synchronized
-- `gcs-firestore-schema.md` — storage paths for gems, files, subscriptions
-- `domain-models.md` — all Pydantic models with field descriptions
+**Step A — graphify community membership:**
+Open `graphify-out/GRAPH_REPORT.md` and look for community clusters. A community where ≥3
+members share a naming pattern (same prefix/suffix or base type) is a candidate cluster.
 
-**Limit:** 2-3 schema pages for the initial wiki build.
+**Step B — naming convention scan:**
+```bash
+ls path/to/dir/ | grep -E '(Handler|Repository|Controller|Service|Adapter|Provider)\.(py|ts|cs|go)$'
+```
+If ≥3 files match the same suffix, you have a cluster.
+
+**Step C — shared base type:**
+```bash
+grep -rl "class.*\(BaseName\)\|class.*extends BaseName\|@BaseName" src/
+```
+If ≥3 files inherit from / implement the same base, you have a cluster.
+
+Each detected cluster becomes one pattern page in `wiki/patterns/`. Do not generate
+speculative clusters — only document clusters where the shared shape is genuinely non-obvious
+from the filenames alone.
+
+### Recipe requirement
+
+Before writing the pattern page, you MUST construct and run a shell command that extracts
+a live per-file summary from each member's own self-describing metadata. Acceptable sources:
+- Python docstrings: `python3 -c "import ast, pathlib; ..."` or `grep -A1 '"""'`
+- Decorator arguments: `grep -h "@some_decorator" files...`
+- Description/name fields: `grep -h "description\s*=" files...`
+- OpenAPI summary fields: `grep -h '"summary"' files...`
+
+The command must return non-empty, human-readable output for every member file. If it
+returns empty or errors on any file, fix the command or omit the Recipe section (with a note).
+Never write a placeholder recipe that hasn't been run.
+
+---
+
+## Tier 3: Long Tail (No Pages)
+
+Everything that isn't Tier 1 or Tier 2 gets no wiki page upfront. Use `graphify-out/` for
+structure questions about these files — it's free, auto-generated, and never stale.
+
+**Lazy promotion:** If a future session reads a Tier-3 file to answer a real question and
+finds genuinely non-obvious, reusable narrative, promote it then: either create a Tier-1
+page (if it turns out to be more central than the initial graph suggested) or extend an
+existing Tier-2 pattern page. Never promote speculatively before a real question arises.
 
 ---
 
@@ -146,19 +158,3 @@ Avoid creating wiki pages for:
 - **Every function** — the wiki is synthesis, not a complete function index (graphify has that)
 - **Obvious code** — if a function's name makes its behavior completely clear, skip it
 
----
-
-## Coverage Targets (Initial Build)
-
-For a medium codebase (2,000-10,000 lines, 10-30 key files):
-
-| Type | Initial target | Max |
-|---|---|---|
-| Entity pages | 5-8 | 15 |
-| Execution-flow pages | 3-5 | 10 |
-| Callgraph pages | 2-3 | 8 |
-| Schema pages | 2-3 | 6 |
-| **Total** | **12-19** | **39** |
-
-Start smaller and add pages incrementally as sessions reveal gaps. A wiki with 12
-accurate pages is far more useful than 50 pages where 30 are stale or wrong.

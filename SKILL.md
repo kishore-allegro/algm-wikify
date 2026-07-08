@@ -107,10 +107,14 @@ Full target-selection guide: read `references/what-to-document.md` in this skill
 
 Produce a target list (show it to the user, then proceed):
 
-- **Entity pages**: nodes with >15 edges in graphify (top 5-8)
-- **Execution-flow pages**: 3-5 main user-facing features (from README.md + entry point scan)
-- **Callgraph pages**: 2-3 most complex functions (highest out-degree, >50 lines each)
-- **Schema pages**: persistent state shared across >3 files (session, DB, config, cache)
+- **Tier 1 (Hubs)**: God nodes from GRAPH_REPORT.md + top user-facing flows.
+  Full entity / execution-flow / callgraph / schema pages.
+- **Tier 2 (Pattern clusters)**: 3+ files sharing one architectural shape.
+  One pattern page per cluster. Detect via community membership, naming convention,
+  or shared base type.
+- **Tier 3 (Long tail)**: Everything else — no pages; `graphify-out/` covers structure.
+
+Full selection logic: `references/what-to-document.md` in this skill directory.
 
 ---
 
@@ -118,7 +122,7 @@ Produce a target list (show it to the user, then proceed):
 
 ```bash
 git checkout -b feature/llm-wiki
-mkdir -p wiki/execution-flows wiki/entities wiki/callgraphs wiki/schemas
+mkdir -p wiki/execution-flows wiki/entities wiki/callgraphs wiki/schemas wiki/patterns
 ```
 
 Create starter files now (before agents run):
@@ -160,6 +164,9 @@ _(links added as pages are written)_
 
 ## Schemas
 _(links added as pages are written)_
+
+## Patterns
+_(links added as pages are written)_
 ```
 
 ---
@@ -177,9 +184,19 @@ _(links added as pages are written)_
 **Agent C — Callgraphs + schemas:**
 > "Read the following complex functions and persistent state structures for this repo: [LIST from graphify high-degree nodes + state files]. Write callgraph pages to `wiki/callgraphs/[name].md` and schema pages to `wiki/schemas/[name].md`. Use the templates from `[SKILL_DIR]/references/page-templates.md`. For schemas, document invariants with code examples and cite which code consumes each rule. Mark every claim with confidence markers. Return a list of page filenames written."
 
+**Agent D — Pattern pages (Tier 2 clusters, if any identified in Step 2):**
+> "For each Tier-2 pattern cluster identified in Step 2: (1) construct a shell command
+> that extracts a live per-file summary from each member file's own self-describing
+> metadata (docstrings, decorator args, description/name fields, OpenAPI summaries —
+> whatever is idiomatic to this codebase); (2) RUN that command and confirm it returns
+> non-empty output for every member file; (3) write `wiki/patterns/[PatternName].md`
+> using the pattern page template from `[SKILL_DIR]/references/page-templates.md`.
+> If the recipe returns empty or errors for any member file, omit the Recipe section
+> and add a note explaining why. Return a list of pages written."
+
 Replace `[SKILL_DIR]` with the actual path to this skill (e.g. `~/.claude/skills/llm-wiki` or `.claude/skills/llm-wiki`).
 
-Wait for all three agents to complete before Step 5.
+Wait for all agents to complete before Step 5.
 
 ---
 
@@ -290,6 +307,32 @@ For each file found:
 git log -1 --format="%ci" -- <cited-file>
 ```
 Compare against the page's `<!-- last_updated -->` date. Flag pages where source is newer.
+
+### Check 1b: Pattern Page Staleness
+
+For each page in `wiki/patterns/`:
+
+**Recipe still runs:**
+```bash
+# Extract the Recipe command from between the ```bash fence and the > Verified line,
+# then run it and check for non-empty output.
+recipe=$(sed -n '/^## Recipe/,/^## /p' "$page" | sed -n '/^```bash/,/^```/p' | grep -v '^```')
+if [ -z "$recipe" ]; then
+  echo "NO_RECIPE: $page"
+elif ! output=$(eval "$recipe" 2>/dev/null) || [ -z "$output" ]; then
+  echo "RECIPE_FAILED: $page"
+fi
+```
+
+**Member files still exist:**
+```bash
+grep -oP '(?<=- `)[^`]+' wiki/patterns/*.md | while IFS=: read page member; do
+  [ -f "$member" ] || echo "MISSING_MEMBER: $page → $member"
+done
+```
+
+A failing Recipe or missing member file means the pattern page is stale — flag it with
+a suggested fix (re-run recipe and update, or update the Members list).
 
 ### Check 2: Missing Confidence Markers
 ```bash

@@ -300,6 +300,75 @@ rebuilding the file context block in the system role.
 
 ---
 
+## Template 5: Pattern Page
+
+Use for: a cluster of ≥3 files sharing one repeated architectural shape (detected via graphify
+community membership, naming convention, or shared base type).
+
+**One page per cluster, not one page per file.** The value is the narrative "why" that grep
+cannot produce, plus a live Recipe command that stays accurate without hand-maintenance.
+
+**Confidence convention:**
+- `Shared Structure` is **[MEDIUM]** unless you read source to derive it (then HIGH with citation)
+- `Recipe` is **[HIGH]** — it was run and verified at write time
+- `Members` is **[HIGH]** — filenames were confirmed to exist at write time
+
+````markdown
+# Pattern: [Pattern Name]
+<!-- last_updated: YYYY-MM-DD | confidence: high -->
+
+Brief description of the shared architectural shape and which part of the system these files belong to.
+
+## Shared Structure **[MEDIUM]**
+
+What the pattern looks like — the invariant shape across all members. Explain:
+- What every member file implements or exposes (e.g. "each exposes a `handle(event)` method")
+- What stays the same across members (the contract)
+- What varies between members (the per-instance customization)
+
+This is the narrative a grep search cannot produce. Keep it to 3-6 sentences.
+
+## Recipe **[HIGH]**
+
+Run this command to get a live, per-file summary from each member's own self-describing metadata:
+
+```bash
+# Example: extract docstrings from Python files
+grep -h -A1 '"""' src/handlers/*Handler.py | grep -v '"""' | grep -v '^--$'
+```
+
+> Verified: returns non-empty output for all N members as of YYYY-MM-DD.
+
+## Members
+
+- `path/to/FileA.py`
+- `path/to/FileB.py`
+- `path/to/FileC.py`
+
+## See Also
+- [RelatedEntity](../entities/RelatedEntity.md)
+- [RelevantFlow](../execution-flows/flow.md)
+````
+
+### Real example (illustrative — not from a specific repo):
+
+A codebase has `SlackAdapter.py`, `TeamsAdapter.py`, `EmailAdapter.py`, `WebhookAdapter.py`
+all inheriting from `BaseNotificationAdapter` with a shared `send(message, recipient)` contract.
+
+**Shared Structure** (MEDIUM): Each adapter wraps one notification channel. All implement
+`send(message, recipient)` and `validate_config()`. What varies: the HTTP client, retry
+logic, and auth method specific to each channel.
+
+**Recipe** (HIGH):
+```bash
+grep -h "description\s*=" src/adapters/*Adapter.py
+```
+Returns: `description = "Slack"`, `description = "Teams"`, etc. Verified non-empty.
+
+**Members**: 4 filenames, no line numbers.
+
+---
+
 ## Log Entry Format
 
 Append to `wiki/log.md` for every change:
