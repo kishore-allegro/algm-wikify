@@ -1,7 +1,10 @@
 # Settings Hooks
 
-Two hooks to add to `.claude/settings.json`. Read the existing file first, then
+Four hooks to add to `.claude/settings.json`. Read the existing file first, then
 MERGE these hooks into it — never overwrite existing content.
+
+All hook commands use **repo-relative paths** (`python .claude/hooks/...`) so they work
+on any developer machine with Python in PATH.
 
 ---
 
@@ -13,8 +16,8 @@ MERGE these hooks into it — never overwrite existing content.
    ```
 
 2. Add or merge the `hooks` key. If `hooks` already exists, add into the existing
-   arrays rather than replacing them. If `SessionStart` or `PostToolUse` arrays already
-   exist with other hooks, append to them.
+   arrays rather than replacing them. If a hook event type array already
+   exists with other hooks, append to them.
 
 3. Validate after merging:
    ```bash
@@ -23,12 +26,10 @@ MERGE these hooks into it — never overwrite existing content.
 
 ---
 
-## Hook 1: SessionStart — Navigation Protocol Reminder
+## Hook 1: SessionStart — Wiki Injection
 
-Fires at the start of every session. Injects the graph→wiki→code reminder into
-the model's context so it's visible at session start without requiring CLAUDE.md re-read.
-
-**JSON to merge into `.claude/settings.json`:**
+Fires at session start. Injects `wiki/index.md` into the model's context and clears
+the session-reads tracker. Also clears old echo-based navigation reminders if present.
 
 ```json
 {
@@ -38,7 +39,7 @@ the model's context so it's visible at session start without requiring CLAUDE.md
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"MANDATORY NAVIGATION PROTOCOL: (1) GRAPH FIRST — run graphify query from repo root. (2) WIKI SECOND — check wiki/index.md for relevant page. (3) CODE LAST — only then open specific source files. This applies to all work: debugging, features, code review, refactoring. The graph and wiki exist to prevent re-deriving knowledge every session.\"}}'"
+            "command": "python .claude/hooks/session-start.py"
           }
         ]
       }
@@ -49,12 +50,60 @@ the model's context so it's visible at session start without requiring CLAUDE.md
 
 ---
 
-## Hook 2: PostToolUse (Bash) — Stale Wiki Warning
+## Hook 2: PreToolUse/Read — Source-File Interceptor
+
+Fires before every Read tool call. Blocks reads of wiki-covered source files until
+the corresponding wiki page has been read in this session.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/pre-read-intercept.py"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Hook 3: PostToolUse/Read — Metric Logger + Session Reads Tracker
+
+Fires after every Read tool call. Records wiki page reads in `.session-reads.tmp`
+(unblocks future interceptor checks) and logs `covered_read` events to the metrics log.
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/post-read-log.py"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Hook 4: PostToolUse/Bash — Stale Wiki Warning
 
 Fires after any Bash command that pulls new code. Reminds the model to check
 whether the wiki needs updating after a git pull/merge/fetch.
-
-**JSON to merge into `.claude/settings.json`:**
 
 ```json
 {
@@ -88,12 +137,32 @@ If `.claude/settings.json` is empty or doesn't exist yet, use this as the full f
         "hooks": [
           {
             "type": "command",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"MANDATORY NAVIGATION PROTOCOL: (1) GRAPH FIRST — run graphify query from repo root. (2) WIKI SECOND — check wiki/index.md for relevant page. (3) CODE LAST — only then open specific source files. This applies to all work: debugging, features, code review, refactoring. The graph and wiki exist to prevent re-deriving knowledge every session.\"}}'"
+            "command": "python .claude/hooks/session-start.py"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/pre-read-intercept.py"
           }
         ]
       }
     ],
     "PostToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/post-read-log.py"
+          }
+        ]
+      },
       {
         "matcher": "Bash",
         "hooks": [
@@ -113,42 +182,4 @@ If `.claude/settings.json` is empty or doesn't exist yet, use this as the full f
 ## Merging with Existing Hooks
 
 If `.claude/settings.json` already has hooks (e.g. from graphify or other tools),
-merge carefully. Example of existing + new:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "existing-hook-command-here"   // ← keep existing
-          },
-          {
-            "type": "command",
-            "command": "echo '{\"hookSpecificOutput\":{...}}'\"  // ← add new
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "existing-bash-hook-here"     // ← keep existing
-          },
-          {
-            "type": "command",
-            "command": "jq -r '.tool_input.command' ..."  // ← add new
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Always preserve existing hooks. The `hooks` key uses arrays — append, don't replace.
+merge carefully — append to existing arrays, never replace. Always preserve existing hooks.
