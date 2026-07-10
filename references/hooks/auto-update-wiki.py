@@ -7,6 +7,11 @@ import subprocess
 from pathlib import Path
 from datetime import date
 
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+if hasattr(sys.stderr, 'reconfigure'):
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 HAIKU_MODEL = "claude-haiku-4-5-20251001"
 
 

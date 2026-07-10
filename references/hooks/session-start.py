@@ -4,6 +4,9 @@ import sys
 import json
 from pathlib import Path
 
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
 
 def main():
     sys.stdin.read()  # consume hook JSON — session_id not needed here
