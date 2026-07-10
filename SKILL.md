@@ -53,6 +53,14 @@ without re-reading it from scratch. Break-even vs. build cost: ~8 sessions (~3 w
 
 ---
 
+## Mid-Session Checkpoint
+
+If this repo has both `graphify-out/` and `wiki/`, and you find yourself past ~100 raw Read/Grep/Bash calls in the current session without having checked `wiki/index.md` or run a `graphify query`, or you've re-read the same file more than twice, stop and check the knowledge layer before continuing to explore manually — a long raw-exploration session in a wikified repo is a signal the layer isn't being consulted, not that it's insufficient.
+
+## Brief Verification (applies to Step 4 dispatch)
+
+If you are asked to write or update wiki pages from a **pre-compiled knowledge brief** (e.g. a summary handed to you by the user or another agent) instead of doing your own Step 4 source reads, treat every claim in that brief as unverified — [MEDIUM] at best — until you've independently checked it against the actual source file. Briefs have been found to contain material errors (wrong return types, wrong field names, wrong tuple arity) at a rate high enough that transcribing them verbatim into [HIGH]-confidence wiki claims is not safe. This doesn't apply to Step 4 itself, which already requires agents to read source directly — it applies when that step is bypassed.
+
 ## Invocation Modes
 
 | Command | When to use |
@@ -173,24 +181,28 @@ _(links added as pages are written)_
 
 ### Step 4 — Write Wiki Pages (Parallel Agents)
 
-**Dispatch 3 agents IN A SINGLE MESSAGE** (they must run in parallel, not sequentially):
+**Dispatch 4 agents IN A SINGLE MESSAGE** (they must run in parallel, not sequentially).
 
-**Agent A — Entity pages:**
-> "Read the source files for the following entities in this repo: [LIST ENTITY FILES from graphify god nodes]. For each entity, write a wiki page to `wiki/entities/[EntityName].md`. Use the entity template from `[SKILL_DIR]/references/page-templates.md`. Every factual claim must have a **[HIGH]**, **[MEDIUM]**, or **[LOW]** confidence marker. Every **[HIGH]** claim must cite `file.py:line`. Use relative links (e.g. `../execution-flows/foo.md`) for cross-references. After writing all pages, return a list of page filenames written."
+Model tiers: Sonnet for pages requiring complex multi-file inference; Haiku for templated
+content where accuracy requirements are lower and field documentation is the primary task.
 
-**Agent B — Execution-flow pages:**
-> "Read the main entry point and trace the following execution flows for this repo: [LIST FLOWS from README.md]. Write pages to `wiki/execution-flows/[flow-name].md`. Use the execution-flow template from `[SKILL_DIR]/references/page-templates.md`. Trace each flow function-by-function — entry point → each major step → output. Cite `file.py:line` for every step. Mark every claim with a confidence marker. Return a list of page filenames written."
+**Agent A — Tier 1 entity pages (model: Sonnet):**
+> "Read the source files for the following entities in this repo: [LIST ENTITY FILES from graphify god nodes]. For each entity, write a wiki page to `wiki/entities/[EntityName].md`. Use the entity template from `[SKILL_DIR]/references/page-templates.md`. Every factual claim must have a **[HIGH]**, **[MEDIUM]**, or **[LOW]** confidence marker. Every **[HIGH]** claim must cite `file.py:line`. Use relative links (e.g. `../execution-flows/foo.md`) for cross-references. Use Sonnet — these pages require HIGH confidence claims with file:line citations and complex multi-file inference. After writing all pages, return a list of page filenames written."
 
-**Agent C — Callgraphs + schemas:**
-> "Read the following complex functions and persistent state structures for this repo: [LIST from graphify high-degree nodes + state files]. Write callgraph pages to `wiki/callgraphs/[name].md` and schema pages to `wiki/schemas/[name].md`. Use the templates from `[SKILL_DIR]/references/page-templates.md`. For schemas, document invariants with code examples and cite which code consumes each rule. Mark every claim with confidence markers. Return a list of page filenames written."
+**Agent B — Execution-flow pages (model: Sonnet):**
+> "Read the main entry point and trace the following execution flows for this repo: [LIST FLOWS from README.md]. Write pages to `wiki/execution-flows/[flow-name].md`. Use the execution-flow template from `[SKILL_DIR]/references/page-templates.md`. Trace each flow function-by-function — entry point → each major step → output. Cite `file.py:line` for every step. Mark every claim with a confidence marker. Use Sonnet — flows require multi-file tracing and accuracy is critical. Return a list of page filenames written."
 
-**Agent D — Pattern pages (Tier 2 clusters, if any identified in Step 2):**
+**Agent C — Callgraph pages (Sonnet) + Schema pages (Haiku):**
+> "For callgraphs of these high-degree functions: [LIST from graphify high-degree nodes] — write to `wiki/callgraphs/[name].md` using Sonnet (deep function tracing required, file:line citations for every call). For schema/domain-model pages: [LIST from state files] — write to `wiki/schemas/[name].md` using Haiku (templated field documentation, cheaper tier sufficient). Use templates from `[SKILL_DIR]/references/page-templates.md`. Mark every claim with confidence markers. Return a list of pages written."
+
+**Agent D — Pattern pages (model: Haiku, Tier 2 clusters only):**
 > "For each Tier-2 pattern cluster identified in Step 2: (1) construct a shell command
 > that extracts a live per-file summary from each member file's own self-describing
 > metadata (docstrings, decorator args, description/name fields, OpenAPI summaries —
 > whatever is idiomatic to this codebase); (2) RUN that command and confirm it returns
 > non-empty output for every member file; (3) write `wiki/patterns/[PatternName].md`
 > using the pattern page template from `[SKILL_DIR]/references/page-templates.md`.
+> Use Haiku — pattern pages are templated by design, Haiku quality is sufficient.
 > If the recipe returns empty or errors for any member file, omit the Recipe section
 > and add a note explaining why. Return a list of pages written."
 
@@ -231,8 +243,9 @@ cat .claude/settings.json 2>/dev/null || echo "{}"
 ```
 
 **Read `references/settings-hooks.md` in this skill directory** for the exact JSON to merge.
-Merge the two hooks (SessionStart + PostToolUse) into the existing settings.json, preserving
-all existing content. Do not overwrite existing hooks — merge into the arrays.
+Merge all four hooks (SessionStart, PreToolUse/Read, PostToolUse/Read, PostToolUse/Bash) into
+the existing settings.json, preserving all existing content. Do not overwrite existing hooks —
+merge into the arrays. All hook commands use repo-relative paths (`python .claude/hooks/...`).
 
 Validate after merging:
 ```bash
@@ -240,6 +253,32 @@ jq . .claude/settings.json
 ```
 
 Fix any JSON syntax errors before proceeding.
+
+---
+
+### Step 8 — Build Source Map + Install git Hooks
+
+After wiki pages and settings.json are in place:
+
+```bash
+python .claude/hooks/build-source-map.py
+```
+
+Verify `wiki/.source-map.json` exists and has at least one entry per entity page written.
+If it is empty, check that wiki pages contain `` `filename.py:NNN` `` citations — the source
+map builds from those patterns.
+
+Add `.gitignore` entry and commit:
+```bash
+echo "wiki/.session-reads.tmp" >> .gitignore
+git add .gitignore wiki/.source-map.json .claude/hooks/
+git commit -m "feat: add wiki hooks and source map"
+```
+
+Tell the user:
+> "Run `bash .claude/hooks/setup.sh` to install git hooks on your machine (copies pre-push
+> and post-merge hooks to `.git/hooks/`). Share this command with teammates after they clone
+> the repo."
 
 ---
 
