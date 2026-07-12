@@ -5,8 +5,9 @@ import json
 import sys
 from pathlib import Path
 
+# Matches `path/to/file.py:NNN` or `path/to/file.py:NNN-MMM` (line ranges included)
 CITATION_RE = re.compile(
-    r'`([a-zA-Z0-9_.-]+\.(?:py|ts|js|go|java|rb|rs|cs|cpp|c|h|kt)):\d+`'
+    r'`([a-zA-Z0-9_/.-]+\.(?:py|ts|js|go|java|rb|rs|cs|cpp|c|h|kt)):\d+(?:-\d+)?`'
 )
 
 
@@ -22,7 +23,7 @@ def build_source_map(root: Path) -> dict:
         content = md_file.read_text(encoding="utf-8")
         rel_page = str(md_file.relative_to(root)).replace("\\", "/")
         for match in CITATION_RE.finditer(content):
-            basename = match.group(1)
+            basename = Path(match.group(1)).name
             if basename not in source_map:
                 source_map[basename] = []
             if rel_page not in source_map[basename]:

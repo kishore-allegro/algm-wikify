@@ -47,3 +47,30 @@ def test_no_wiki_dir_returns_empty(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     from build_source_map import build_source_map
     assert build_source_map(tmp_path) == {}
+
+
+def test_extracts_full_path_citation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    wiki = tmp_path / "wiki" / "entities"
+    wiki.mkdir(parents=True)
+    (wiki / "Gems.md").write_text(
+        "**[HIGH]** `backend/routers/gems.py:328` -- endpoint\n",
+        encoding="utf-8",
+    )
+    from build_source_map import build_source_map
+    result = build_source_map(tmp_path)
+    assert "gems.py" in result
+    assert result["gems.py"] == ["wiki/entities/Gems.md"]
+
+
+def test_extracts_line_range_citation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    wiki = tmp_path / "wiki" / "entities"
+    wiki.mkdir(parents=True)
+    (wiki / "Adapters.md").write_text(
+        "**[HIGH]** `ai_adapters.py:213-219` -- summarizer\n",
+        encoding="utf-8",
+    )
+    from build_source_map import build_source_map
+    result = build_source_map(tmp_path)
+    assert "ai_adapters.py" in result
