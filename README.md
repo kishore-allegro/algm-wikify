@@ -79,12 +79,29 @@ cp -r /path/to/llm-wiki ~/.claude/skills/llm-wiki
 
 This will:
 1. Check that `graphify-out/GRAPH_REPORT.md` exists (run `/graphify` first if not)
-2. Identify entities, flows, callgraphs, and schemas to document
-3. Create `wiki/` directory structure
-4. Write wiki pages using parallel agents
+2. Identify entities, flows, callgraphs, schemas, and pattern clusters to document,
+   using a **three-tier coverage model** (see below) — not everything gets a page
+3. Create `wiki/` directory structure, including `wiki/purpose.md` (the per-repo
+   goal/audience/non-goals/judgment-call statement, written before any wiki page)
+4. Write wiki pages using parallel agents — every page gets a `covers: [...]`
+   frontmatter block listing the source files it cites
 5. Update `AGENTS.md` or `CLAUDE.md` with the mandatory navigation protocol
 6. Add `settings.json` hooks (SessionStart reminder + git-pull stale warning)
 7. Commit everything on `feature/llm-wiki`
+
+### Three-tier coverage model
+
+Not every file earns a page — coverage cost scales with value:
+
+| Tier | What qualifies | Output |
+|---|---|---|
+| **1 — Hubs** | God nodes from `GRAPH_REPORT.md`; top user-facing flows | Full entity / flow / callgraph / schema pages |
+| **2 — Pattern clusters** | 3+ files sharing one architectural shape | One pattern page per cluster, backed by a verified live-extraction recipe instead of a hand-maintained per-file index |
+| **3 — Long tail** | Everything else | No pages — `graphify-out/` covers structure; promote lazily if a real question surfaces reusable narrative |
+
+Ambiguous cases (borderline hub, a cluster with only 2 confirmed members, etc.)
+aren't silently skipped — they get a `considered-declined` entry in `wiki/log.md`
+stating why, so a later session can tell "declined on purpose" from "nobody looked."
 
 ### After code changes
 
@@ -107,13 +124,15 @@ HIGH claims without `file:line` citations.
 
 ```
 wiki/
-  index.md              ← navigation entry point (updated on every change)
-  log.md                ← append-only history of all wiki changes
-  overview.md           ← system summary and main entry points
-  execution-flows/      ← end-to-end feature flows (entry → response)
-  entities/             ← major classes and modules (graphify god nodes)
-  callgraphs/           ← function-by-function traces of complex functions
-  schemas/              ← data invariants, storage layouts, state rules
+  purpose.md         ← why this wiki exists, non-goals, the judgment-call rule — read first
+  index.md           ← navigation entry point (updated on every change)
+  log.md             ← append-only history of all wiki changes
+  overview.md        ← system summary and main entry points
+  execution-flows/   ← end-to-end feature flows (entry → response)
+  entities/          ← major classes and modules (graphify god nodes)
+  callgraphs/        ← function-by-function traces of complex functions
+  schemas/           ← data invariants, storage layouts, state rules
+  patterns/          ← one page per cluster of 3+ files sharing one shape
 ```
 
 ## Confidence Markers
@@ -126,6 +145,28 @@ Every factual claim in every wiki page has one of:
 
 This makes staleness detection automatic: if a cited file changes, any HIGH claim
 that cites it needs re-verification.
+
+## `covers:` Frontmatter
+
+Every page opens with a small YAML block listing the source files it cites:
+
+```markdown
+---
+covers: [file1.ext, file2.ext]
+---
+<!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
+```
+
+This turns "which pages need review after I edit `file1.ext`" into a one-line
+lookup instead of a full-wiki re-read:
+
+```bash
+grep -l "covers:.*file1.ext" wiki/**/*.md
+```
+
+`/llm-wiki update` and `/llm-wiki lint` both use `covers:` as their primary
+source-of-truth for finding affected pages, falling back to full-text search
+only for pages written before this convention existed.
 
 ## Team Workflow
 
