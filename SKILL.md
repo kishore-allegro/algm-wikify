@@ -8,7 +8,7 @@ description: >
   changes) and "/algm-wikify lint" (health check for stale claims and broken links).
 ---
 
-# /llm-wiki
+# algm-wikify
 
 **Created by Allegro AI Team**
 
@@ -65,9 +65,9 @@ If you are asked to write or update wiki pages from a **pre-compiled knowledge b
 
 | Command | When to use |
 |---|---|
-| `/llm-wiki` or `/llm-wiki setup` | New repo — full setup: graph check → targets → wiki pages → nav protocol → hooks → commit |
-| `/llm-wiki update` | After code changes — incremental: find changed files → update affected pages → log |
-| `/llm-wiki lint` | Weekly — health check: stale claims, orphan pages, broken links, missing markers |
+| `/algm-wikify` or `/algm-wikify setup` | New repo — full setup: graph check → targets → wiki pages → nav protocol → hooks → commit |
+| `/algm-wikify update` | After code changes — incremental: find changed files → update affected pages → log |
+| `/algm-wikify lint` | Weekly — health check: stale claims, orphan pages, broken links, missing markers |
 
 ---
 
@@ -80,7 +80,7 @@ If you are asked to write or update wiki pages from a **pre-compiled knowledge b
    ls graphify-out/GRAPH_REPORT.md
    ```
    If it does not exist: **STOP**. Tell the user:
-   > "Run `/graphify` first to build the knowledge graph, then re-invoke `/llm-wiki setup`."
+   > "Run `/graphify` first to build the knowledge graph, then re-invoke `/algm-wikify setup`."
    Do not proceed without the graph.
 
 2. Confirm the repo has git history:
@@ -134,7 +134,7 @@ Full selection logic: `references/what-to-document.md` in this skill directory.
 ### Step 3 — Create Branch + Wiki Directory
 
 ```bash
-git checkout -b feature/llm-wiki
+git checkout -b feature/algm-wikify
 mkdir -p wiki/execution-flows wiki/entities wiki/callgraphs wiki/schemas wiki/patterns
 ```
 
@@ -246,7 +246,7 @@ not a re-read of the whole wiki.
 > If the recipe returns empty or errors for any member file, omit the Recipe section
 > and add a note explaining why. Return a list of pages written."
 
-Replace `[SKILL_DIR]` with the actual path to this skill (e.g. `~/.claude/skills/llm-wiki` or `.claude/skills/llm-wiki`).
+Replace `[SKILL_DIR]` with the actual path to this skill (e.g. `~/.claude/skills/algm-wikify` or `.claude/skills/algm-wikify`).
 
 Wait for all agents to complete before Step 5.
 
@@ -330,13 +330,13 @@ git commit -m "feat: add LLM wiki layer with graph-first navigation protocol"
 ```
 
 Tell the user:
-> "Wiki setup complete. [N] pages written across [entities/flows/callgraphs/schemas]. Run `/llm-wiki lint` to verify."
+> "Wiki setup complete. [N] pages written across [entities/flows/callgraphs/schemas]. Run `/algm-wikify lint` to verify."
 
 ---
 
 ## UPDATE MODE
 
-Run when invoked as `/llm-wiki update` or after the user mentions code changes.
+Run when invoked as `/algm-wikify update` or after the user mentions code changes.
 
 ### Step 1 — Find Changed Source Files
 ```bash
@@ -378,7 +378,7 @@ Append to `wiki/log.md`:
 
 ## LINT MODE
 
-Run when invoked as `/llm-wiki lint`. Execute all 5 checks and report findings as a table.
+Run when invoked as `/algm-wikify lint`. Execute all 5 checks and report findings as a table.
 
 ### Check 1: Stale Claims
 Prefer each page's `covers:` frontmatter as the source-of-truth file list (mechanical,
@@ -539,7 +539,7 @@ Before declaring setup complete, verify all of the following:
 - [ ] AGENTS.md or CLAUDE.md has the nav protocol placed BEFORE any other content
 - [ ] `.claude/settings.json` has both hooks (SessionStart + PostToolUse)
 - [ ] `jq . .claude/settings.json` exits 0 (valid JSON)
-- [ ] `git log --oneline -1` shows the wiki commit on `feature/llm-wiki`
+- [ ] `git log --oneline -1` shows the wiki commit on `feature/algm-wikify`
 
 If any check fails: fix it before telling the user setup is complete.
 
@@ -550,16 +550,16 @@ If any check fails: fix it before telling the user setup is complete.
 ### Option A: Project-level (recommended)
 Check the skill into the AI tool repo — every team member who pulls gets it:
 ```bash
-mkdir -p .claude/skills/llm-wiki
-cp -r ~/.claude/skills/llm-wiki/* .claude/skills/llm-wiki/
-git add .claude/skills/llm-wiki/
-git commit -m "chore: add llm-wiki skill for team"
+mkdir -p .claude/skills/algm-wikify
+cp -r ~/.claude/skills/algm-wikify/* .claude/skills/algm-wikify/
+git add .claude/skills/algm-wikify/
+git commit -m "chore: add algm-wikify skill for team"
 ```
 
 ### Option B: User-level (individual install)
 ```bash
 # Windows (Git Bash):
-cp -r /path/to/llm-wiki ~/.claude/skills/llm-wiki
+cp -r /path/to/algm-wikify ~/.claude/skills/algm-wikify
 ```
 
 ### CLAUDE.md snippet (paste in each project after setup)
@@ -569,5 +569,5 @@ After running setup, add this to the project's CLAUDE.md as a permanent reminder
 
 This repo has a graphify knowledge graph (`graphify-out/`) and LLM wiki (`wiki/`).
 Protocol: graph first → wiki second → code last. Start at `wiki/index.md`.
-Run `/llm-wiki update` after code changes. Run `/llm-wiki lint` weekly.
+Run `/algm-wikify update` after code changes. Run `/algm-wikify lint` weekly.
 ```

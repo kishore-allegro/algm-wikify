@@ -109,6 +109,6 @@ When you read a source file and learn something new or find a wiki claim is wron
 - Pages not linked from `wiki/index.md`
 - `**[HIGH]**` claims missing a `file.py:line` citation
 
-Run `/llm-wiki lint` for a full health check.
+Run `/algm-wikify lint` for a full health check.
 ```
 ```

@@ -1,4 +1,4 @@
-# llm-wiki
+# algm-wikify
 
 A Claude Code skill that builds and maintains a **graph + wiki knowledge layer** on top of
 any codebase. Eliminates cold-reading of source files in every session by building a
@@ -53,20 +53,20 @@ Break-even vs. build cost: ~8 sessions (~3 working days of normal use).
 Check the skill into your AI tool repo — every team member who pulls gets it automatically:
 
 ```bash
-mkdir -p .claude/skills/llm-wiki
-cp -r ~/.claude/skills/llm-wiki/* .claude/skills/llm-wiki/
-git add .claude/skills/llm-wiki/
-git commit -m "chore: add llm-wiki skill"
+mkdir -p .claude/skills/algm-wikify
+cp -r ~/.claude/skills/algm-wikify/* .claude/skills/algm-wikify/
+git add .claude/skills/algm-wikify/
+git commit -m "chore: add algm-wikify skill"
 ```
 
 ### Option B: User-level (personal install)
 
 ```bash
 # Windows (Git Bash):
-cp -r /path/to/llm-wiki ~/.claude/skills/llm-wiki
+cp -r /path/to/algm-wikify ~/.claude/skills/algm-wikify
 
 # macOS / Linux:
-cp -r /path/to/llm-wiki ~/.claude/skills/llm-wiki
+cp -r /path/to/algm-wikify ~/.claude/skills/algm-wikify
 ```
 
 ## Usage
@@ -74,7 +74,7 @@ cp -r /path/to/llm-wiki ~/.claude/skills/llm-wiki
 ### Initial setup (run once per repo)
 
 ```
-/llm-wiki setup
+/algm-wikify setup
 ```
 
 This will:
@@ -87,7 +87,7 @@ This will:
    frontmatter block listing the source files it cites
 5. Update `AGENTS.md` or `CLAUDE.md` with the mandatory navigation protocol
 6. Add `settings.json` hooks (SessionStart reminder + git-pull stale warning)
-7. Commit everything on `feature/llm-wiki`
+7. Commit everything on `feature/algm-wikify`
 
 ### Three-tier coverage model
 
@@ -106,7 +106,7 @@ stating why, so a later session can tell "declined on purpose" from "nobody look
 ### After code changes
 
 ```
-/llm-wiki update
+/algm-wikify update
 ```
 
 Detects changed source files, finds affected wiki pages, updates claims, and logs the change.
@@ -114,7 +114,7 @@ Detects changed source files, finds affected wiki pages, updates claims, and log
 ### Weekly health check
 
 ```
-/llm-wiki lint
+/algm-wikify lint
 ```
 
 Checks for: stale claims, orphan pages, broken cross-references, missing confidence markers,
@@ -164,16 +164,16 @@ lookup instead of a full-wiki re-read:
 grep -l "covers:.*file1.ext" wiki/**/*.md
 ```
 
-`/llm-wiki update` and `/llm-wiki lint` both use `covers:` as their primary
+`/algm-wikify update` and `/algm-wikify lint` both use `covers:` as their primary
 source-of-truth for finding affected pages, falling back to full-text search
 only for pages written before this convention existed.
 
 ## Team Workflow
 
-1. **First team member** runs `/llm-wiki setup` → commits `wiki/` + updated CLAUDE.md + hooks
+1. **First team member** runs `/algm-wikify setup` → commits `wiki/` + updated CLAUDE.md + hooks
 2. **All team members** pull → get wiki + hooks automatically
-3. **After any significant code change** → run `/llm-wiki update`
-4. **Weekly** → run `/llm-wiki lint` to catch drift
+3. **After any significant code change** → run `/algm-wikify update`
+4. **Weekly** → run `/algm-wikify lint` to catch drift
 
 ## Licence
 

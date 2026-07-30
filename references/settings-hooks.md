@@ -114,7 +114,7 @@ whether the wiki needs updating after a git pull/merge/fetch.
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command' 2>/dev/null | grep -qE '^git (pull|merge|fetch)' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"Git pull/merge/fetch detected. The LLM wiki may now be stale. Run /llm-wiki update to refresh any pages whose source files changed. Check wiki/log.md for recent update history.\"}}' || true"
+            "command": "jq -r '.tool_input.command' 2>/dev/null | grep -qE '^git (pull|merge|fetch)' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"Git pull/merge/fetch detected. The LLM wiki may now be stale. Run /algm-wikify update to refresh any pages whose source files changed. Check wiki/log.md for recent update history.\"}}' || true"
           }
         ]
       }
@@ -168,7 +168,7 @@ If `.claude/settings.json` is empty or doesn't exist yet, use this as the full f
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '.tool_input.command' 2>/dev/null | grep -qE '^git (pull|merge|fetch)' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"Git pull/merge/fetch detected. The LLM wiki may now be stale. Run /llm-wiki update to refresh any pages whose source files changed. Check wiki/log.md for recent update history.\"}}' || true"
+            "command": "jq -r '.tool_input.command' 2>/dev/null | grep -qE '^git (pull|merge|fetch)' && echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"Git pull/merge/fetch detected. The LLM wiki may now be stale. Run /algm-wikify update to refresh any pages whose source files changed. Check wiki/log.md for recent update history.\"}}' || true"
           }
         ]
       }
