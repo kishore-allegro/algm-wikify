@@ -1,7 +1,12 @@
 # Page Templates
 
-Complete templates for the four wiki page types. Use these when writing wiki pages or
-directing subagents to write them. Every template uses plain markdown — no YAML frontmatter.
+Complete templates for the five wiki page types. Use these when writing wiki pages or
+directing subagents to write them. Every template opens with a small YAML frontmatter
+block listing `covers:` — the source files the page cites — followed by the existing
+`<!-- last_updated | confidence -->` comment. `covers:` is what makes "which pages does
+editing this file affect" a `grep -l 'covers:.*filename'` instead of a full-wiki re-read;
+list every file that has a `file:line` citation on the page, not files only mentioned
+in prose.
 
 ---
 
@@ -10,6 +15,9 @@ directing subagents to write them. Every template uses plain markdown — no YAM
 Use for: end-to-end feature flows (user action → system response).
 
 ```markdown
+---
+covers: [file1.py, file2.py, file3.py]
+---
 # Flow: [Feature Name]
 <!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
 
@@ -53,6 +61,9 @@ Likely: `file.py` — `function()` — inferred purpose
 ### Real example excerpt (from algm-bigal):
 
 ```markdown
+---
+covers: [main.py, adapters/streamlit/session.py, st_components/st_PATH_prompt_classifier.py, core/prompt_processor.py]
+---
 # Flow: User Message → AI Response
 <!-- last_updated: 2026-07-06 | confidence: mixed -->
 
@@ -87,6 +98,9 @@ Full pipeline from user pressing Enter to the AI response appearing in the chat 
 Use for: major classes, services, or modules (typically god nodes in graphify).
 
 ```markdown
+---
+covers: [path/file.py]
+---
 # [EntityName]
 <!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
 
@@ -129,6 +143,9 @@ what flows depend on it.
 ### Real example excerpt (from algm-bigal):
 
 ```markdown
+---
+covers: [adapters/streamlit/session.py]
+---
 # SessionManager
 <!-- last_updated: 2026-07-06 | confidence: high -->
 
@@ -168,6 +185,9 @@ wrapper is created each time but wraps the same persistent `st.session_state` st
 Use for: function-by-function traces of complex functions (high out-degree or >50 lines).
 
 ```markdown
+---
+covers: [path/file.py]
+---
 # Call Graph: [function_name or ClassName.method_name]
 <!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
 
@@ -216,6 +236,9 @@ Called from: `caller_file.py:line` — `calling_function()`
 Use for: persistent state structures, data shapes, invariants, storage layouts.
 
 ```markdown
+---
+covers: [path/file.py, path/config.py]
+---
 # [Schema Name] (e.g. "Session State Invariants" or "GCS Storage Layout")
 <!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
 
@@ -259,6 +282,9 @@ gs://bucket-name/
 ### Real example excerpt (from algm-bigal):
 
 ```markdown
+---
+covers: [adapters/streamlit/session.py, core/prompt_processor.py]
+---
 # Session State Invariants
 <!-- last_updated: 2026-07-06 | confidence: high -->
 
@@ -313,7 +339,14 @@ cannot produce, plus a live Recipe command that stays accurate without hand-main
 - `Recipe` is **[HIGH]** — it was run and verified at write time
 - `Members` is **[HIGH]** — filenames were confirmed to exist at write time
 
+**`covers:` frontmatter for pattern pages** lists every member file (not just the ones
+with inline citations) — a pattern page's whole purpose is standing in for per-file pages,
+so it needs to show up when any member is edited.
+
 ````markdown
+---
+covers: [path/to/FileA.py, path/to/FileB.py, path/to/FileC.py]
+---
 # Pattern: [Pattern Name]
 <!-- last_updated: YYYY-MM-DD | confidence: high -->
 
@@ -377,11 +410,18 @@ Append to `wiki/log.md` for every change:
 ## [YYYY-MM-DD] [action] | [page-name or "all pages"] | [what happened]
 ```
 
-Actions: `initial-build`, `update`, `stale-warning`, `lint`, `add-page`, `delete-page`
+Actions: `initial-build`, `update`, `stale-warning`, `lint`, `add-page`, `delete-page`, `considered-declined`
+
+`considered-declined` is required output, not optional — see the third-bucket rule in
+`what-to-document.md`. Use it any time you seriously considered a page (a borderline hub,
+a near-miss pattern cluster, a Tier-3 file someone might expect coverage for) and decided
+against it. State the reason so a later session doesn't re-litigate the same question from
+scratch, and doesn't assume silence means "nobody thought about this."
 
 Examples:
 ```
 ## [2026-07-06] initial-build | all pages | Wiki created. 8 entity pages, 5 flow pages, 3 callgraphs, 3 schemas.
 ## [2026-07-08] update | entities/SessionManager.md | Added set_upload_flag() method group; source changed in PR #42.
 ## [2026-07-09] stale-warning | execution-flows/path-classification.md | st_PATH_injector.py changed; page may be stale.
+## [2026-07-10] considered-declined | patterns/NotificationAdapter (candidate) | Only 2 confirmed members (SlackAdapter, TeamsAdapter) share the base type; below the 3-file cluster threshold. Revisit if a third adapter is added.
 ```

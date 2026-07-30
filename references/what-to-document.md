@@ -4,6 +4,10 @@ Use this to decide which entities, flows, callgraphs, and schemas to document
 when setting up the wiki. The goal is high-value coverage, not exhaustive coverage —
 the wiki is for *execution flows and behavioral synthesis*, not a graph dump.
 
+Read `wiki/purpose.md` first if it exists — it states this repo's specific goal,
+audience, non-goals, and judgment-call rule. This guide is the general method; `purpose.md`
+is the per-repo instance of it.
+
 ---
 
 ## Reading GRAPH_REPORT.md
@@ -146,6 +150,37 @@ structure questions about these files — it's free, auto-generated, and never s
 finds genuinely non-obvious, reusable narrative, promote it then: either create a Tier-1
 page (if it turns out to be more central than the initial graph suggested) or extend an
 existing Tier-2 pattern page. Never promote speculatively before a real question arises.
+
+---
+
+## The Third-Bucket Rule: Never Silently Skip an Ambiguous Case
+
+Every target you evaluate ends up in one of three buckets: **document it**, **skip it**,
+or — the one that's easy to lose — **considered it seriously and declined, for a reason
+worth recording**. Don't collapse that third bucket into a silent skip. The difference
+matters to a future session: silence is indistinguishable from "nobody looked at this,"
+while a recorded decline means "someone already made this call, here's why, revisit only
+if the premise changes."
+
+**When a case is ambiguous enough to trigger this rule:**
+- A node's edge count is close to the Tier 1 cutoff but you decided not to write a page
+- A candidate pattern cluster has fewer than 3 confirmed members, or members share a name
+  suffix but not an actual contract
+- A file looks like it should have self-describing metadata for a Recipe, but the metadata
+  turns out to be inconsistent or absent for some members
+- Someone (a teammate, a prior session, an issue) explicitly asked whether X should be
+  documented, and you decided no
+
+**What to do:** log it in `wiki/log.md` with the `considered-declined` action (see
+`page-templates.md`'s Log Entry Format), stating what was considered and why it didn't
+qualify. This costs one line and prevents two failure modes: a later session re-doing the
+same investigation from scratch, and a later session wrongly assuming a gap in coverage
+means the wiki is incomplete rather than deliberate.
+
+Do not use this rule to justify writing a page for something that doesn't meet the bar —
+"I thought about it and logged it" is not a substitute for actually meeting the Tier 1/2
+threshold. It's specifically for recording a **decision to not** write a page, so that
+decision is visible instead of indistinguishable from an oversight.
 
 ---
 

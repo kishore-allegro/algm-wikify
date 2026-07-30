@@ -122,6 +122,11 @@ Produce a target list (show it to the user, then proceed):
   or shared base type.
 - **Tier 3 (Long tail)**: Everything else — no pages; `graphify-out/` covers structure.
 
+For anything that doesn't cleanly fall into one tier (borderline hub, cluster with only
+2 confirmed members, etc.), do not silently pick a tier — apply the **third-bucket rule**
+in `references/what-to-document.md` and record the "considered, declined" reasoning in
+`wiki/log.md` at Step 5.
+
 Full selection logic: `references/what-to-document.md` in this skill directory.
 
 ---
@@ -147,6 +152,33 @@ Create starter files now (before agents run):
 Write a 1-2 paragraph system summary from README.md and the graphify community list.
 Include: what the system does, main components, key entry points.
 
+**`wiki/purpose.md`** — write this BEFORE any wiki page, using the template below. Every
+agent dispatched in Step 4, and every future session doing `update`/`lint`, should read
+this file first — it's the judgment-call anchor that survives across sessions even when
+this conversation's context doesn't:
+```markdown
+# Wiki Purpose
+<!-- last_updated: TODAY -->
+
+**Goal:** Document how [REPO NAME] executes end-to-end so future agent sessions don't
+cold-read source from scratch.
+
+**Audience:** AI coding agents, not human onboarding docs — optimize for grep-ability
+and `file:line` precision over prose readability.
+
+**Non-goals:** Not an exhaustive API reference. Not a replacement for `graphify-out/`
+(structural facts belong there). Not a place for speculative documentation of code
+nobody has asked about yet.
+
+**The judgment-call rule:** When deciding whether something earns a wiki page, ask:
+"does documenting this reduce a future session's cold-read cost by more than it costs
+to keep accurate?" If genuinely unsure, don't add it — log the consideration in
+`wiki/log.md` as `considered-declined` instead of silently picking either way (see the
+third-bucket rule in `references/what-to-document.md`).
+
+**Scope for this repo:** [paste the Tier 1/2/3 target list from Step 2 here]
+```
+
 **`wiki/index.md`** — use the starter template below, filling in TODAY and REPO NAME:
 ```markdown
 # [REPO NAME] Wiki Index
@@ -159,6 +191,7 @@ graph). Use: check index → read relevant page → open specific source files i
 **[HIGH]** = directly read in source, has `file:line` | **[MEDIUM]** = logically inferred | **[LOW]** = graphify edge
 
 ## Overview
+- [Purpose](purpose.md) — why this wiki exists, what it's not for, the judgment-call rule
 - [System Overview](overview.md) — what this system does and main entry points
 
 ## Execution Flows
@@ -186,14 +219,19 @@ _(links added as pages are written)_
 Model tiers: Sonnet for pages requiring complex multi-file inference; Haiku for templated
 content where accuracy requirements are lower and field documentation is the primary task.
 
+Every agent below must give each page it writes a `covers: [...]` YAML frontmatter block
+listing every source file the page cites — see `references/page-templates.md`'s frontmatter
+convention. This is what makes "which pages need review after I edit this file" a `grep`,
+not a re-read of the whole wiki.
+
 **Agent A — Tier 1 entity pages (model: Sonnet):**
-> "Read the source files for the following entities in this repo: [LIST ENTITY FILES from graphify god nodes]. For each entity, write a wiki page to `wiki/entities/[EntityName].md`. Use the entity template from `[SKILL_DIR]/references/page-templates.md`. Every factual claim must have a **[HIGH]**, **[MEDIUM]**, or **[LOW]** confidence marker. Every **[HIGH]** claim must cite `file.py:line`. Use relative links (e.g. `../execution-flows/foo.md`) for cross-references. Use Sonnet — these pages require HIGH confidence claims with file:line citations and complex multi-file inference. After writing all pages, return a list of page filenames written."
+> "Read the source files for the following entities in this repo: [LIST ENTITY FILES from graphify god nodes]. For each entity, write a wiki page to `wiki/entities/[EntityName].md`. Use the entity template from `[SKILL_DIR]/references/page-templates.md`, including its `covers: [...]` frontmatter block listing every file this page cites. Every factual claim must have a **[HIGH]**, **[MEDIUM]**, or **[LOW]** confidence marker. Every **[HIGH]** claim must cite `file.py:line`. Use relative links (e.g. `../execution-flows/foo.md`) for cross-references. Use Sonnet — these pages require HIGH confidence claims with file:line citations and complex multi-file inference. After writing all pages, return a list of page filenames written."
 
 **Agent B — Execution-flow pages (model: Sonnet):**
-> "Read the main entry point and trace the following execution flows for this repo: [LIST FLOWS from README.md]. Write pages to `wiki/execution-flows/[flow-name].md`. Use the execution-flow template from `[SKILL_DIR]/references/page-templates.md`. Trace each flow function-by-function — entry point → each major step → output. Cite `file.py:line` for every step. Mark every claim with a confidence marker. Use Sonnet — flows require multi-file tracing and accuracy is critical. Return a list of page filenames written."
+> "Read the main entry point and trace the following execution flows for this repo: [LIST FLOWS from README.md]. Write pages to `wiki/execution-flows/[flow-name].md`. Use the execution-flow template from `[SKILL_DIR]/references/page-templates.md`, including its `covers: [...]` frontmatter block listing every file this page cites. Trace each flow function-by-function — entry point → each major step → output. Cite `file.py:line` for every step. Mark every claim with a confidence marker. Use Sonnet — flows require multi-file tracing and accuracy is critical. Return a list of page filenames written."
 
 **Agent C — Callgraph pages (Sonnet) + Schema pages (Haiku):**
-> "For callgraphs of these high-degree functions: [LIST from graphify high-degree nodes] — write to `wiki/callgraphs/[name].md` using Sonnet (deep function tracing required, file:line citations for every call). For schema/domain-model pages: [LIST from state files] — write to `wiki/schemas/[name].md` using Haiku (templated field documentation, cheaper tier sufficient). Use templates from `[SKILL_DIR]/references/page-templates.md`. Mark every claim with confidence markers. Return a list of pages written."
+> "For callgraphs of these high-degree functions: [LIST from graphify high-degree nodes] — write to `wiki/callgraphs/[name].md` using Sonnet (deep function tracing required, file:line citations for every call). For schema/domain-model pages: [LIST from state files] — write to `wiki/schemas/[name].md` using Haiku (templated field documentation, cheaper tier sufficient). Use templates from `[SKILL_DIR]/references/page-templates.md`, including each page's `covers: [...]` frontmatter block. Mark every claim with confidence markers. Return a list of pages written."
 
 **Agent D — Pattern pages (model: Haiku, Tier 2 clusters only):**
 > "For each Tier-2 pattern cluster identified in Step 2: (1) construct a shell command
@@ -201,8 +239,10 @@ content where accuracy requirements are lower and field documentation is the pri
 > metadata (docstrings, decorator args, description/name fields, OpenAPI summaries —
 > whatever is idiomatic to this codebase); (2) RUN that command and confirm it returns
 > non-empty output for every member file; (3) write `wiki/patterns/[PatternName].md`
-> using the pattern page template from `[SKILL_DIR]/references/page-templates.md`.
-> Use Haiku — pattern pages are templated by design, Haiku quality is sufficient.
+> using the pattern page template from `[SKILL_DIR]/references/page-templates.md`,
+> including its `covers: [...]` frontmatter block — list every member file the cluster
+> contains, not just the ones you happened to cite inline, since this page stands in for
+> all of them. Use Haiku — pattern pages are templated by design, Haiku quality is sufficient.
 > If the recipe returns empty or errors for any member file, omit the Recipe section
 > and add a note explaining why. Return a list of pages written."
 
@@ -308,7 +348,12 @@ git status --short
 ```
 
 ### Step 2 — Find Affected Wiki Pages
-For each changed source file:
+For each changed source file, check its `covers:` frontmatter first — this is exact,
+not a prose-substring guess:
+```bash
+grep -l "covers:.*changed_filename.py" wiki/**/*.md
+```
+Fall back to a full-text search for pages written before the frontmatter convention:
 ```bash
 grep -r "changed_filename.py" wiki/ -l
 ```
@@ -336,9 +381,17 @@ Append to `wiki/log.md`:
 Run when invoked as `/llm-wiki lint`. Execute all 5 checks and report findings as a table.
 
 ### Check 1: Stale Claims
-For each wiki page, find source files it cites, then compare dates:
+Prefer each page's `covers:` frontmatter as the source-of-truth file list (mechanical,
+no regex guessing). Fall back to scraping `file:line` citations only for pages written
+before the frontmatter convention existed:
 ```bash
-# Find all cited files in wiki
+# Primary: read covers: frontmatter per page
+for f in $(find wiki -name '*.md'); do
+  covers=$(sed -n '/^covers:/p' "$f" | sed 's/covers: *\[//;s/\]//')
+  [ -n "$covers" ] && echo "$f: $covers"
+done
+
+# Fallback for pages with no covers: frontmatter — scrape inline citations
 grep -roh '`[a-z_/]*\.py:[0-9]*`' wiki/ | sed 's/:[0-9]*`//' | tr -d '`' | sort -u
 ```
 For each file found:
@@ -346,6 +399,13 @@ For each file found:
 git log -1 --format="%ci" -- <cited-file>
 ```
 Compare against the page's `<!-- last_updated -->` date. Flag pages where source is newer.
+
+### Check 1a: Missing `covers:` Frontmatter
+```bash
+grep -rL '^covers:' wiki/execution-flows/ wiki/entities/ wiki/callgraphs/ wiki/schemas/ wiki/patterns/ 2>/dev/null
+```
+Any page returned predates the frontmatter convention or was written without it — add
+the block (list every file the page cites with a `file:line` citation).
 
 ### Check 1b: Pattern Page Staleness
 
@@ -438,12 +498,19 @@ Every factual claim in every wiki page must have exactly one marker:
 
 ## Page Format Summary
 
-All pages: plain markdown, no YAML frontmatter, relative links only.
+All pages: markdown with a small YAML frontmatter block for `covers:`, relative links only.
 
 Every page starts with:
 ```
+---
+covers: [file1.ext, file2.ext]
+---
 <!-- last_updated: YYYY-MM-DD | confidence: high|medium|mixed -->
 ```
+`covers:` lists every source file the page cites — it's what makes "which pages does
+editing this file affect" a `grep -l 'covers:.*filename'` instead of a full-wiki re-read.
+List every file with a `file:line` citation on the page; omit files only mentioned in
+prose without a citation.
 
 **Full templates with real examples** are in `references/page-templates.md` in this skill directory.
 Read that file before writing any wiki pages or directing subagents to write them.
@@ -460,9 +527,12 @@ Quick summary of the 4 page types:
 
 Before declaring setup complete, verify all of the following:
 
+- [ ] `wiki/purpose.md` exists and states goal, audience, non-goals, and the judgment-call rule
 - [ ] `wiki/index.md` links to every page written, with a one-line summary per page
 - [ ] `wiki/log.md` has a dated entry for initial build
+- [ ] Every wiki page has a `covers: [...]` frontmatter block listing its cited source files
 - [ ] Every wiki page has a `<!-- last_updated: YYYY-MM-DD | confidence: ... -->` header
+- [ ] Every ambiguous Step 2 target has a `considered-declined` entry in `wiki/log.md`, not a silent skip
 - [ ] Every factual claim has a confidence marker (**[HIGH]**, **[MEDIUM]**, or **[LOW]**)
 - [ ] Every `**[HIGH]**` claim has a `file.py:line` citation immediately after it
 - [ ] All relative links (`../entities/Name.md`) resolve to actual files

@@ -54,6 +54,7 @@ and `file:line` references.
 
 ```
 wiki/
+  purpose.md                # Why this wiki exists, non-goals, the judgment-call rule — read first
   index.md                  # Master index — navigation starts here
   log.md                    # Append-only history: ## [DATE] action | page | notes
   overview.md               # System summary and main entry points
@@ -61,6 +62,7 @@ wiki/
   entities/                 # Major classes and modules (god nodes from graphify)
   callgraphs/               # Function-by-function traces of complex functions
   schemas/                  # Data invariants, storage layouts, state rules
+  patterns/                 # One page per cluster of 3+ files sharing one shape
 ```
 
 ### Confidence markers
@@ -69,6 +71,17 @@ Every factual claim in every wiki page carries one of:
 - **[HIGH]** — directly read in source, has `file.py:line` citation. No exceptions.
 - **[MEDIUM]** — logically inferred from code structure. No citation required.
 - **[LOW]** — graphify inferred edge; not traced directly in source.
+
+### Dependency tracking via `covers:` frontmatter
+
+Every page opens with a `covers: [...]` YAML frontmatter block listing the source files
+it cites. Before trusting a wiki page's claims about a file you're about to edit, or after
+editing a file, find every page that might be affected in one shot:
+```bash
+grep -l "covers:.*<filename>" wiki/**/*.md
+```
+This is exact (frontmatter is a deliberate, maintained list) where a full-text `grep` for
+the filename would also match incidental prose mentions.
 
 ### Update workflow (when you read changed source files)
 
@@ -84,6 +97,9 @@ When you read a source file and learn something new or find a wiki claim is wron
 1. Check `wiki/index.md` for relevant pages
 2. Read those pages — pre-synthesized call chains
 3. If the wiki doesn't have the answer, trace the code and **add the finding to the wiki**
+   — but only if it clears `purpose.md`'s judgment-call bar. If it's a close call, don't
+   silently skip adding it either: log a `considered-declined` entry in `wiki/log.md`
+   instead of leaving no trace of the decision.
 
 ### Lint signals (flag proactively when you notice them)
 
